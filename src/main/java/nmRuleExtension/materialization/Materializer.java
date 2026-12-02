@@ -85,38 +85,53 @@ public class Materializer {
         finishMaterialization(startTime, stats, newlyMaterialized, outputPath);
     }
 
+    /**
+     * Applies one rule from every entity in both directions, pooling its predictions before any
+     * of them is committed. The pool lets the engine check in-rule conflicts across all anchors
+     * and both directions at once (see {@link GroundingEngine#dropInRuleConflicts}); committing
+     * per query, as before, let a conflict blocked in one direction back in through the other.
+     *
+     * <p>Consequence for triple-count mode: the target is now checked at commit time, so a rule
+     * is always grounded in full even when the target is reached part-way through it.
+     */
     private RuleOutcome applyRule(Rule rule, Set<String> newlyMaterialized, int targetNewCount, int totalEntities) {
         RuleOutcome outcome = new RuleOutcome();
         String predicate = rule.getHead().getPredicate();
-        // Try applying this rule to every entity in the graph
+        Set<String> pool = new LinkedHashSet<>(); // this rule's new facts only, in discovery order
+
         for (int i = 0; i < totalEntities; i++) {
-            if (newlyMaterialized.size() >= targetNewCount) break;
-
             String entity = engine.idToEntity(i);
+            collectPredictions(rule, entity, predicate, true, pool, outcome);  // (entity, p, ?)
+            collectPredictions(rule, entity, predicate, false, pool, outcome); // (?, p, entity)
+        }
 
-            // 1. Try predicting the object (Forward)
-            try {
-                Map<String, List<Float>> objPreds = new HashMap<>();
-                rule.apply(engine, true, entity, predicate, objPreds);
-                outcome.rawPredictions += objPreds.size();
-                processPredictions(entity, predicate, objPreds.keySet(), true, newlyMaterialized, targetNewCount);
-            } catch (Exception e) {
-                outcome.exceptions++;
-            }
+        outcome.inRuleDropped = engine.dropInRuleConflicts(predicate, pool);
 
+        for (String fact : pool) {
             if (newlyMaterialized.size() >= targetNewCount) break;
-
-            // 2. Try predicting the subject (Backward)
-            try {
-                Map<String, List<Float>> subjPreds = new HashMap<>();
-                rule.apply(engine, false, entity, predicate, subjPreds);
-                outcome.rawPredictions += subjPreds.size();
-                processPredictions(entity, predicate, subjPreds.keySet(), false, newlyMaterialized, targetNewCount);
-            } catch (Exception e) {
-                outcome.exceptions++;
-            }
+            newlyMaterialized.add(fact);
         }
         return outcome;
+    }
+
+    /** Runs one (rule, anchor, direction) query and adds each predicted fact not already in the graph to {@code pool}. */
+    private void collectPredictions(Rule rule, String entity, String predicate, boolean predictObject,
+                                    Set<String> pool, RuleOutcome outcome) {
+        try {
+            Map<String, List<Float>> predictions = new HashMap<>();
+            rule.apply(engine, predictObject, entity, predicate, predictions);
+            outcome.rawPredictions += predictions.size();
+
+            for (String predicted : predictions.keySet()) {
+                // Construct the fact exactly as it would appear in the DataLoader
+                String fact = predictObject
+                        ? entity + "\t" + predicate + "\t" + predicted
+                        : predicted + "\t" + predicate + "\t" + entity;
+                if (!allKnownFacts.contains(fact)) pool.add(fact);
+            }
+        } catch (Exception e) {
+            outcome.exceptions++;
+        }
     }
 
     private void finishMaterialization(long startTime, MaterializationStats stats, Set<String> newlyMaterialized, String outputPath) {
@@ -134,6 +149,7 @@ public class Materializer {
     private static class RuleOutcome {
         int exceptions = 0;       // number of (entity, direction) attempts that threw
         int rawPredictions = 0;   // total candidate predictions produced (incl. known/duplicate facts)
+        int inRuleDropped = 0;    // new facts removed by the pooled in-rule check
     }
 
     /** Aggregates how rules behaved during a materialization run. */
@@ -144,10 +160,14 @@ public class Materializer {
         int skippedDueToExceptions = 0;  // >=1 exception and produced 0 predictions
         int noGroundings = 0;            // subset of fullyMaterialized: 0 exceptions, 0 predictions
         int rulesAddingNewTriples = 0;   // produced at least one NEW (non-duplicate) triple
+        int rulesWithInRuleDrops = 0;    // pooled in-rule check removed at least one fact
+        long inRuleDropped = 0;          // facts removed by the pooled in-rule check, all rules
 
         void record(RuleOutcome outcome, boolean addedNewTriple) {
             totalRulesProcessed++;
             if (addedNewTriple) rulesAddingNewTriples++;
+            if (outcome.inRuleDropped > 0) rulesWithInRuleDrops++;
+            inRuleDropped += outcome.inRuleDropped;
 
             if (outcome.exceptions == 0) {
                 fullyMaterialized++;
@@ -167,6 +187,7 @@ public class Materializer {
             System.out.println("  Partial (some exceptions, had preds):  " + partialWithExceptions);
             System.out.println("  Skipped (exceptions, no predictions):  " + skippedDueToExceptions);
             System.out.println("  Rules that added new triples:          " + rulesAddingNewTriples);
+            System.out.println("  Pooled in-rule drops (facts / rules):  " + inRuleDropped + " / " + rulesWithInRuleDrops);
         }
     }
 
@@ -177,23 +198,6 @@ public class Materializer {
     @Deprecated
     public void materialize(double percentage, String outputPath) {
         materializeByTripleCount(percentage, outputPath);
-    }
-
-    private void processPredictions(String sourceEntity, String predicate, Set<String> predictedEntities,
-                                    boolean predictingObject, Set<String> newlyMaterialized, int targetNewCount) {
-        for (String predicted : predictedEntities) {
-            if (newlyMaterialized.size() >= targetNewCount) return;
-
-            // Construct the fact exactly as it would appear in the DataLoader
-            String fact = predictingObject
-                    ? sourceEntity + "\t" + predicate + "\t" + predicted
-                    : predicted + "\t" + predicate + "\t" + sourceEntity;
-
-            // Only add if it doesn't already exist in the original graph OR the newly generated set
-            if (!allKnownFacts.contains(fact) && !newlyMaterialized.contains(fact)) {
-                newlyMaterialized.add(fact);
-            }
-        }
     }
 
     private void writeToNTriples(Set<String> facts, String outputPath) {

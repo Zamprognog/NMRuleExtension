@@ -217,6 +217,55 @@ public class SemanticGroundingEngine extends GroundingEngine{
     }
 
     /**
+     * In-rule check over ALL of one rule's predictions, pooled across anchors and directions.
+     *
+     * <p>The per-grounding checks above only see one (rule, anchor, direction) query. The
+     * materializer runs every rule from every entity both forward and backward, so a functional
+     * conflict blocked by the forward query from {@code s} comes back through the backward
+     * queries from each of the conflicting objects (each sees one value only). The inverse-
+     * functional case leaks the same way through the forward queries.
+     *
+     * <p>All-or-nothing, as in the per-query check: under a functional head, every fact whose
+     * subject gets two or more distinct objects from this rule is dropped; under an inverse-
+     * functional head, every fact whose object gets two or more distinct subjects. Both are
+     * computed on the original pool, so one removal cannot hide another conflict.
+     *
+     * <p>The pool holds only facts not already in the graph. That loses nothing: a new fact that
+     * conflicts with a known one is an in-graph violation, already rejected per grounding.
+     */
+    @Override
+    public int dropInRuleConflicts(String headRelation, Set<String> pool) {
+        int headRelationId = relationDict.lookup(headRelation);
+        if (headRelationId == -1 || pool.isEmpty()) return 0;
+
+        SemanticGraphManager.IntPropertyConstraint constraint = propertyIdConstraints.get(headRelationId);
+        if (constraint == null || !(constraint.isFunctional || constraint.isInverseFunctional)) return 0;
+
+        Set<String> conflictingSubjects = constraint.isFunctional ? keysWithManyValues(pool, 0, 2) : Set.of();
+        Set<String> conflictingObjects = constraint.isInverseFunctional ? keysWithManyValues(pool, 2, 0) : Set.of();
+        if (conflictingSubjects.isEmpty() && conflictingObjects.isEmpty()) return 0;
+
+        int before = pool.size();
+        pool.removeIf(fact -> {
+            String[] t = fact.split("\t");
+            return conflictingSubjects.contains(t[0]) || conflictingObjects.contains(t[2]);
+        });
+        return before - pool.size();
+    }
+
+    /** Keys (column {@code keyIdx}) that occur with two or more distinct values (column {@code valIdx}). */
+    private static Set<String> keysWithManyValues(Set<String> facts, int keyIdx, int valIdx) {
+        Map<String, String> firstValue = new HashMap<>();
+        Set<String> conflicting = new HashSet<>();
+        for (String fact : facts) {
+            String[] t = fact.split("\t");
+            String seen = firstValue.putIfAbsent(t[keyIdx], t[valIdx]);
+            if (seen != null && !seen.equals(t[valIdx])) conflicting.add(t[keyIdx]);
+        }
+        return conflicting;
+    }
+
+    /**
      * Returns TRUE if the current grounding predicts a head entity different from the one
      * predicted by earlier groundings of the same rule. Counts distinct predicted values
      * rather than raw groundings, since the same entity can be reached via multiple paths.

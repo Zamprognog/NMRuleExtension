@@ -489,6 +489,18 @@ public class GroundingEngine {
 
         return true; // Base class has no additional constraints, so always continue searching
     }
+
+    /**
+     * Hook applied once per rule during materialization, after that rule has been grounded from
+     * every entity in both directions. {@code pool} holds the rule's new predicted facts, each as
+     * {@code "s\tp\to"} with {@code p == headRelation}. Implementations remove facts in place.
+     * The standard engine has no constraints and removes nothing.
+     *
+     * @return the number of facts removed from {@code pool}
+     */
+    public int dropInRuleConflicts(String headRelation, Set<String> pool) {
+        return 0;
+    }
     /**
      * Returns the total number of entities in the graph dictionary.
      *
