@@ -1,0 +1,20 @@
+{
+  "dataset_name": "NELL995",
+  "graph": "data/NELL995/data/NELL995_full_graph.nt",
+  "train": "data/NELL995/data/NELL995_train.tsv",
+  "valid": "data/NELL995/data/NELL995_valid.tsv",
+  "test": "data/NELL995/data/NELL995_test.tsv",
+  "test_debug": "data/NELL995/data/palceholder.txt",
+  "schema": "data/NELL995/data/NELL.ontology.ttl",
+  "types_file": "data/NELL995/data/NELL995_entity_types.nt",
+  "anyburl_rules": "data/NELL995/rules/NELL995_rules_anyburl_ALL-100",
+  "anyburl_rules_CP": "data/NELL995/rules/NELL995_rules_anyburl_CP-100",
+  "amie_rules": "data/NELL995/rules/NELL995_rules_amie_4CP.tsv",
+  "amie_rules_CP": "data/NELL995/rules/NELL995_rules_amie_3CP.tsv",
+  "predictions_dir": "data/NELL995/predictions/",
+  "def_uri": "https://ste-lod-crew.fr/nell/ontology/",
+  "grounding_type": "both",
+  "materialize_rules": "both",
+  "aggregator_type": "linear",
+  "num_runs": 5
+}

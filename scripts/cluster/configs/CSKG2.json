@@ -1,0 +1,18 @@
+{
+  "dataset_name": "CSKG2",
+  "graph": "data/CSKG2/data/CSKG2_full_graph.nt",
+  "train": "data/CSKG2/data/CSKG2_train.tsv",
+  "valid": "data/CSKG2/data/CSKG2_valid.tsv",
+  "test": "data/CSKG2/data/CSKG2_test.tsv",
+  "test_debug": "data/CSKG2/data/debug_CSKG2_test.tsv",
+  "schema": "data/CSKG2/data/CSKG2_tbox.nt",
+  "types_file": "data/CSKG2/data/CSKG2_entity_types.nt",
+  "anyburl_rules": "data/CSKG2/rules/CSKG2_rules_anyburl_ALL-100",
+  "anyburl_rules_CP": "data/CSKG2/rules/CSKG2_rules_anyburl_CP-100",
+  "amie_rules": "data/CSKG2/rules/CSKG2_rules_amie_4CP.tsv",
+  "amie_rules_CP": "data/CSKG2/rules/CSKG2_rules_amie_3CP.tsv",
+  "predictions_dir": "data/CSKG2/predictions/",
+  "def_uri": "http://example.org/",
+  "materialize_rules": "both",
+  "grounding_type": "both"
+}

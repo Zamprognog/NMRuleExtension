@@ -1,0 +1,18 @@
+{
+  "dataset_name": "YAGO4.5-10",
+  "graph": "data/YAGO4.5/data/YAGO4.5-10_full_graph.nt",
+  "train": "data/YAGO4.5/data/YAGO4.5-10_train.tsv",
+  "valid": "data/YAGO4.5/data/YAGO4.5-10_valid.tsv",
+  "test": "data/YAGO4.5/data/YAGO4.5-10_test.tsv",
+  "test_debug": "data/YAGO4.5/data/YAGO4.5-10_debug.tsv",
+  "schema": "data/YAGO4.5/data/YAGO4.5-10_tbox.nt",
+  "types_file": "data/YAGO4.5/data/YAGO4.5-10_entity_types.nt",
+  "anyburl_rules": "data/YAGO4.5/rules/YAGO4.5_rules_anyburl_ALL-100",
+  "anyburl_rules_CP": "data/YAGO4.5/rules/YAGO4.5_rules_anyburl_CP-100",
+  "amie_rules": "data/YAGO4.5/rules/YAGO4.5_rules_amie_4CP.tsv",
+  "amie_rules_CP": "data/YAGO4.5/rules/YAGO4.5_rules_amie_3CP.tsv",
+  "predictions_dir": "data/YAGO4.5/predictions/",
+  "def_uri": "",
+  "grounding_type": "both",
+  "materialize_rules": "both"
+}

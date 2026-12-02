@@ -1,0 +1,18 @@
+{
+  "dataset_name": "hetionet",
+  "graph": "data/hetionet/data/hetionet_full_graph.nt",
+  "train": "data/hetionet/data/hetionet_train.tsv",
+  "valid": "data/hetionet/data/hetionet_validation.tsv",
+  "test": "data/hetionet/data/hetionet_test.tsv",
+  "test_debug": "data/hetionet/data/hetionet_test.tsv",
+  "schema": "data/hetionet/data/hetionet_tbox.nt",
+  "types_file": "data/hetionet/data/hetionet_entity_types.nt",
+  "anyburl_rules": "data/hetionet/rules/hetionet_rules_anyburl-100",
+  "anyburl_rules_CP": "data/hetionet/rules/hetionet_rules_anyburl_CP-100",
+  "amie_rules": "data/hetionet/rules/hetionet_rules_amie_4CP.tsv",
+  "amie_rules_CP": "data/hetionet/rules/hetionet_rules_amie_3CP.tsv",
+  "predictions_dir": "data/hetionet/predictions/",
+  "def_uri": "http://example.org/",
+  "grounding_type": "both",
+  "materialize_rules": "both"
+}
