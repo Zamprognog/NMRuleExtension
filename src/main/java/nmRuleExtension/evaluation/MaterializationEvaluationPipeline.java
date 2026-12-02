@@ -200,8 +200,41 @@ public class MaterializationEvaluationPipeline {
      * the base graph OR in newtriples) so they short-circuit on the first conflict instead of
      * enumerating all values of a high-fan-out subject.
      */
+    /**
+     * Cached per run: the TBox does not change between files, and the ASK below is cheap but
+     * not free on a multi-million-triple base graph.
+     */
+    private static Boolean inverseFunctionalDeclared = null;
+
+    /**
+     * True when the loaded base graph declares at least one {@code owl:InverseFunctionalProperty}.
+     *
+     * This replaces an earlier check of the form {@code datasetName.contains("owl2bench")}, which
+     * tied the inverse-functional metric to one dataset's name. Any other dataset with IFP axioms
+     * silently had the {@code invf} count omitted from the query and the report.
+     *
+     * NB: the base model is reasoned with RDFS only, so this sees *asserted* IFP axioms. An IFP that
+     * is merely OWL-entailed (e.g. NELL, where `acquiredby` is functional and `acquired` is its
+     * inverse) is not visible here and will not be counted.
+     */
+    private static boolean hasInverseFunctionalProperty(Dataset dataset) {
+        if (inverseFunctionalDeclared != null) return inverseFunctionalDeclared;
+        String ask = """
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                PREFIX owl: <http://www.w3.org/2002/07/owl#>
+                ASK { ?p rdf:type owl:InverseFunctionalProperty }""";
+        try (QueryExecution qe = QueryExecutionFactory.create(QueryFactory.create(ask), dataset)) {
+            inverseFunctionalDeclared = qe.execAsk();
+        } catch (Exception e) {
+            System.out.println("  ! inverse-functional probe failed (" + e.getMessage()
+                    + "); omitting the invf metric");
+            inverseFunctionalDeclared = false;
+        }
+        return inverseFunctionalDeclared;
+    }
+
     private static void runEvaluationQueries(Dataset dataset, String datasetName) {
-        boolean owl2bench = datasetName != null && datasetName.toLowerCase().contains("owl2bench");
+        boolean includeInvF = hasInverseFunctionalProperty(dataset);
 
         String qTriples = withGraph("""
                 SELECT (COUNT(*) AS ?tripleCount) WHERE {
@@ -210,12 +243,12 @@ public class MaterializationEvaluationPipeline {
         int triples = executeCountQuery(dataset, qTriples, "tripleCount");
         System.out.println("  - Total Materialized Triples (Named Graph): " + triples);
 
-        Map<String, Integer> m = executeMetricsQuery(dataset, metricsQuery(owl2bench),
-                owl2bench ? List.of("func", "invf", "dom", "ran", "inc")
+        Map<String, Integer> m = executeMetricsQuery(dataset, metricsQuery(includeInvF),
+                includeInvF ? List.of("func", "invf", "dom", "ran", "inc")
                           : List.of("func", "dom", "ran", "inc"));
 
         System.out.println("  - Functional Property Violations: " + m.get("func"));
-        if (owl2bench) {
+        if (includeInvF) {
             System.out.println("  - Inverse-Functional Property Violations: " + m.get("invf"));
         }
         System.out.println("  - Domain Disjointness Violations: " + m.get("dom"));
